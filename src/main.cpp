@@ -34,15 +34,21 @@ void motor_init() {
 }
 
 void motor_control(MotorState_t state) {
+  // 根据 MOTOR_REVERSE 宏确定正转和反转时的引脚状态
+  const uint8_t forwardIn1 = (MOTOR_REVERSE == 0) ? HIGH : LOW;
+  const uint8_t forwardIn2 = (MOTOR_REVERSE == 0) ? LOW  : HIGH;
+  const uint8_t reverseIn1 = (MOTOR_REVERSE == 0) ? LOW  : HIGH;
+  const uint8_t reverseIn2 = (MOTOR_REVERSE == 0) ? HIGH : LOW;
+
   // r and l are in the range of -128 to 127
-  // Map them to PWM values (0-255) and determine direction
+  // Map them to PWM values (0-255)
   int pwmRight = map(abs(state.right), 0, 128, 0, 255);
-  int pwmLeft = map(abs(state.left), 0, 128, 0, 255);
+  int pwmLeft  = map(abs(state.left),  0, 128, 0, 255);
 
   // Control right motor
   if (state.right > 0) {
-    digitalWrite(MOTOR_RIGHT_IN1, HIGH);
-    digitalWrite(MOTOR_RIGHT_IN2, LOW);
+    digitalWrite(MOTOR_RIGHT_IN1, forwardIn1);
+    digitalWrite(MOTOR_RIGHT_IN2, forwardIn2);
     ledcWrite(pwmChannelB, pwmRight);
     Serial0.print("Right Motor Forward, PWM: ");
     Serial0.println(pwmRight);
@@ -50,19 +56,19 @@ void motor_control(MotorState_t state) {
     digitalWrite(MOTOR_RIGHT_IN1, LOW);
     digitalWrite(MOTOR_RIGHT_IN2, LOW);
     ledcWrite(pwmChannelB, 0);
-    Serial0.print("Right Motor Stopped, PWM: ");
-    Serial0.println(0);
+    Serial0.print("Right Motor Stopped, PWM: 0");
   } else {
-    digitalWrite(MOTOR_RIGHT_IN1, LOW);
-    digitalWrite(MOTOR_RIGHT_IN2, HIGH);
+    digitalWrite(MOTOR_RIGHT_IN1, reverseIn1);
+    digitalWrite(MOTOR_RIGHT_IN2, reverseIn2);
     ledcWrite(pwmChannelB, pwmRight);
     Serial0.print("Right Motor Reverse, PWM: ");
     Serial0.println(pwmRight);
   }
+
   // Control left motor
   if (state.left > 0) {
-    digitalWrite(MOTOR_LEFT_IN1, HIGH);
-    digitalWrite(MOTOR_LEFT_IN2, LOW);
+    digitalWrite(MOTOR_LEFT_IN1, forwardIn1);
+    digitalWrite(MOTOR_LEFT_IN2, forwardIn2);
     ledcWrite(pwmChannelA, pwmLeft);
     Serial0.print("Left Motor Forward, PWM: ");
     Serial0.println(pwmLeft);
@@ -70,11 +76,10 @@ void motor_control(MotorState_t state) {
     digitalWrite(MOTOR_LEFT_IN1, LOW);
     digitalWrite(MOTOR_LEFT_IN2, LOW);
     ledcWrite(pwmChannelA, 0);
-    Serial0.print("Left Motor Stopped, PWM: ");
-    Serial0.println(0);
+    Serial0.print("Left Motor Stopped, PWM: 0");
   } else {
-    digitalWrite(MOTOR_LEFT_IN1, LOW);
-    digitalWrite(MOTOR_LEFT_IN2, HIGH);
+    digitalWrite(MOTOR_LEFT_IN1, reverseIn1);
+    digitalWrite(MOTOR_LEFT_IN2, reverseIn2);
     ledcWrite(pwmChannelA, pwmLeft);
     Serial0.print("Left Motor Reverse, PWM: ");
     Serial0.println(pwmLeft);
@@ -100,7 +105,6 @@ void map_speed(Joy_coor_t joy, MotorState_t &motor) {
     motor.right = (motor.right * 127) / maxAbs;
   }
 }
-
 
 // blinker components define
 BlinkerJoystick Joystick1("car-joy");
@@ -153,10 +157,12 @@ void data_task() {
     // led activity indicator
     leds[0] = CRGB::Lime;
     FastLED.show();
-    TickMgr.addDelayedTask([]() {
-      leds[0] = CRGB::Black;
-      FastLED.show();
-    }, 10);  // 100ms 熄灭，避免拖尾
+    TickMgr.addDelayedTask(
+        []() {
+          leds[0] = CRGB::Black;
+          FastLED.show();
+        },
+        10); // 100ms 熄灭，避免拖尾
 
     TickMgr.semaphoreClear(DATA_ACT_F);
   }
