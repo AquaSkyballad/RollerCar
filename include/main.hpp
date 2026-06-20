@@ -1,7 +1,6 @@
 #include <FastLED.h>
 #include <Arduino.h>
 #include <cstdint>
-#include "TickManager.hpp"
 
 // Blinker BLE
 #define BLINKER_BLE
@@ -11,17 +10,18 @@
 #define WS2812_PIN 48
 #define NUM_LEDS 1
 // Motor control pin definitions
-#define MOTOR_LEFT_IN1 4
-#define MOTOR_LEFT_IN2 5
-#define MOTOR_LEFT_EN 6
-#define MOTOR_RIGHT_IN1 7
-#define MOTOR_RIGHT_IN2 8
-#define MOTOR_RIGHT_EN 15
+#define MOTOR_LEFT_IN1 4 // IN3
+#define MOTOR_LEFT_IN2 5 // IN5
+#define MOTOR_LEFT_EN 6 // EN2
+#define MOTOR_RIGHT_IN1 7 // IN1
+#define MOTOR_RIGHT_IN2 8 // IN2
+#define MOTOR_RIGHT_EN 15 //EN1
 
 #define MOTOR_REVERSE 0
+#define MOTOR_DEAD_TIME_US 500  // H桥死区时间（微秒），方向切换时两臂全关的等待时间
 
 // PWM cfg
-#define PWM_FREQ 5000
+#define PWM_FREQ 1000
 #define PWM_RES  8
 const int pwmChannelA = 0;
 const int pwmChannelB = 1;

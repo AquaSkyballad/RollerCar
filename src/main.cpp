@@ -1,5 +1,3 @@
-// #include "Functions/BlinkerJoystick.h"
-// #include "Functions/BlinkerText.h"
 #include "main.hpp"
 #include "HardwareSerial.h"
 #include "TickManager.hpp"
@@ -40,12 +38,26 @@ void motor_control(MotorState_t state) {
   const uint8_t reverseIn1 = (MOTOR_REVERSE == 0) ? LOW  : HIGH;
   const uint8_t reverseIn2 = (MOTOR_REVERSE == 0) ? HIGH : LOW;
 
+  // 记录上一轮方向，用于死区检测（-1=反转, 0=停止, 1=正转）
+  static int8_t prevRightDir = 0;
+  static int8_t prevLeftDir  = 0;
+
+  int8_t rightDir = (state.right > 0) ? 1 : ((state.right < 0) ? -1 : 0);
+  int8_t leftDir  = (state.left  > 0) ? 1 : ((state.left  < 0) ? -1 : 0);
+
   // r and l are in the range of -128 to 127
   // Map them to PWM values (0-255)
   int pwmRight = map(abs(state.right), 0, 128, 0, 255);
   int pwmLeft  = map(abs(state.left),  0, 128, 0, 255);
 
-  // Control right motor
+  // --- 右电机控制（含死区） ---
+  if (rightDir != prevRightDir) {
+    // 方向发生变化：先关断所有桥臂，插入死区
+    digitalWrite(MOTOR_RIGHT_IN1, LOW);
+    digitalWrite(MOTOR_RIGHT_IN2, LOW);
+    delayMicroseconds(MOTOR_DEAD_TIME_US);
+  }
+
   if (state.right > 0) {
     digitalWrite(MOTOR_RIGHT_IN1, forwardIn1);
     digitalWrite(MOTOR_RIGHT_IN2, forwardIn2);
@@ -53,10 +65,9 @@ void motor_control(MotorState_t state) {
     Serial0.print("Right Motor Forward, PWM: ");
     Serial0.println(pwmRight);
   } else if (state.right == 0) {
-    digitalWrite(MOTOR_RIGHT_IN1, LOW);
-    digitalWrite(MOTOR_RIGHT_IN2, LOW);
+    // 已在死区中设为 LOW，无需重复
     ledcWrite(pwmChannelB, 0);
-    Serial0.print("Right Motor Stopped, PWM: 0");
+    Serial0.println("Right Motor Stopped, PWM: 0");
   } else {
     digitalWrite(MOTOR_RIGHT_IN1, reverseIn1);
     digitalWrite(MOTOR_RIGHT_IN2, reverseIn2);
@@ -64,8 +75,15 @@ void motor_control(MotorState_t state) {
     Serial0.print("Right Motor Reverse, PWM: ");
     Serial0.println(pwmRight);
   }
+  prevRightDir = rightDir;
 
-  // Control left motor
+  // --- 左电机控制（含死区） ---
+  if (leftDir != prevLeftDir) {
+    digitalWrite(MOTOR_LEFT_IN1, LOW);
+    digitalWrite(MOTOR_LEFT_IN2, LOW);
+    delayMicroseconds(MOTOR_DEAD_TIME_US);
+  }
+
   if (state.left > 0) {
     digitalWrite(MOTOR_LEFT_IN1, forwardIn1);
     digitalWrite(MOTOR_LEFT_IN2, forwardIn2);
@@ -73,10 +91,8 @@ void motor_control(MotorState_t state) {
     Serial0.print("Left Motor Forward, PWM: ");
     Serial0.println(pwmLeft);
   } else if (state.left == 0) {
-    digitalWrite(MOTOR_LEFT_IN1, LOW);
-    digitalWrite(MOTOR_LEFT_IN2, LOW);
     ledcWrite(pwmChannelA, 0);
-    Serial0.print("Left Motor Stopped, PWM: 0");
+    Serial0.println("Left Motor Stopped, PWM: 0");
   } else {
     digitalWrite(MOTOR_LEFT_IN1, reverseIn1);
     digitalWrite(MOTOR_LEFT_IN2, reverseIn2);
@@ -84,26 +100,22 @@ void motor_control(MotorState_t state) {
     Serial0.print("Left Motor Reverse, PWM: ");
     Serial0.println(pwmLeft);
   }
+  prevLeftDir = leftDir;
 }
 
-void motor_lock() {
-  digitalWrite(MOTOR_LEFT_IN1, HIGH);
-  digitalWrite(MOTOR_LEFT_IN2, HIGH);
-  digitalWrite(MOTOR_RIGHT_IN1, HIGH);
-  digitalWrite(MOTOR_RIGHT_IN2, HIGH);
-  ledcWrite(pwmChannelA, 0);
-  ledcWrite(pwmChannelB, 0);
-}
 
 void map_speed(Joy_coor_t joy, MotorState_t &motor) {
-  motor.left = joy.y + joy.x;
-  motor.right = joy.y - joy.x;
+  int left = joy.y + joy.x;
+  int right = joy.y - joy.x;
 
-  int maxAbs = max(abs(motor.left), abs(motor.right));
+  int maxAbs = max(abs(left), abs(right));
   if (maxAbs > 127) {
-    motor.left = (motor.left * 127) / maxAbs;
-    motor.right = (motor.right * 127) / maxAbs;
+    left = (left * 127) / maxAbs;
+    right = (right * 127) / maxAbs;
   }
+
+  motor.left = left;
+  motor.right = right;
 }
 
 // blinker components define
@@ -145,7 +157,8 @@ void main_task() {
     last_connected = false;
     TickMgr.semaphoreClear(BLE_CONN_F);
     TickMgr.semaphoreClear(DATA_ACT_F);
-    motor_lock();
+    joy_pos = {0, 0};
+    motor_control({0, 0}); // 断开连接时立即停止电机
   }
 }
 
